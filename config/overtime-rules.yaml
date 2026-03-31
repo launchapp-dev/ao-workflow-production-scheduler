@@ -1,0 +1,30 @@
+# Overtime authorization rules
+
+overtime:
+  max_overtime_hours_per_shift: 4     # Maximum overtime extension per shift
+  approval_threshold_hours: 2         # Overtime > 2 hours needs supervisor sign-off
+  cost_multiplier: 1.5                # OT pay rate vs regular
+
+  # Blackout periods — no overtime permitted
+  blackout_days:
+    - day_of_week: 4    # Friday nights (workforce rest before weekend)
+      shift: night
+    - day_of_week: 6    # Sundays (all shifts)
+      shift: all
+
+  # Per-line limits (some lines have safety restrictions)
+  line_limits:
+    LINE-1:
+      max_overtime_hours_per_shift: 4
+      eligible_shifts: [day, swing, night]
+    LINE-2:
+      max_overtime_hours_per_shift: 3    # equipment heat constraints
+      eligible_shifts: [day, swing]      # no night OT on LINE-2
+    LINE-3:
+      max_overtime_hours_per_shift: 4
+      eligible_shifts: [day, swing, night]
+
+  escalation:
+    # If required OT exceeds threshold, auto-escalate to production director
+    escalate_if_hours_exceeds: 8      # total OT across all lines in a day
+    notify: "production-director@example.com"

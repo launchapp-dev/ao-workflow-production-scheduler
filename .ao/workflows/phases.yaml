@@ -1,0 +1,405 @@
+phases:
+
+  # ─── GENERATE-SCHEDULE WORKFLOW ───────────────────────────────────────────
+
+  ingest-demand:
+    mode: agent
+    agent: demand-reader
+    directive: |
+      Read demand forecasts from `data/input/demand-forecast.csv` and customer orders
+      from `data/input/customer-orders.json`. Normalize into a unified demand signal
+      at `data/demand-signal.json` with fields:
+        product_id, quantity, due_date, priority (standard/rush/emergency),
+        customer_id, order_id, source (forecast/order)
+      Validate: product IDs exist in `config/products.yaml`, quantities > 0, due dates
+      are valid dates. Sort by due_date ascending, then priority descending.
+      Flag anomalies (large orders, duplicates, unknown products) in `data/demand-anomalies.json`.
+      Log total demand lines, rush/emergency count, and date range covered.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  explode-bom:
+    mode: command
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    command:
+      program: python3
+      args: ["scripts/bom-explosion.py"]
+      cwd_mode: project_root
+      timeout_secs: 120
+    retry_policy:
+      max_attempts: 3
+      backoff_secs: 5
+
+  check-materials:
+    mode: agent
+    agent: material-checker
+    directive: |
+      Compare `data/material-requirements.json` against `data/input/inventory-snapshot.json`
+      and `config/supplier-lead-times.yaml`. For each material compute:
+        - available_qty: on_hand - safety_stock
+        - shortfall: max(0, quantity_needed - available_qty)
+        - earliest_available_date: if shortfall > 0, today + min supplier lead time (days)
+        - status: available | partial | shortage
+      Write `data/material-status.json` with per-material detail and an overall assessment field.
+      Identify critical path materials (high quantity, long lead time, no substitute).
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  evaluate-material-status:
+    mode: agent
+    agent: material-checker
+    directive: |
+      Review `data/material-status.json`. Determine the overall material readiness verdict:
+        - available: all materials have shortfall=0
+        - partial: some shortages exist but critical-path materials are available; partial
+          production run is possible
+        - shortage: one or more critical-path materials are in shortage; cannot schedule
+
+      List all materials with shortage status in critical_shortages. Provide clear reasoning
+      for your verdict including which materials are driving the decision.
+    capabilities:
+      mutates_state: false
+    decision_contract:
+      required_fields: [verdict, reasoning, critical_shortages]
+
+  escalate-procurement:
+    mode: agent
+    agent: reporter
+    directive: |
+      Material shortage detected. Generate procurement escalation documents:
+      1. `output/procurement-escalation.json` — machine-readable list of shortage materials
+         with: material_id, quantity_needed, quantity_available, shortfall, unit,
+         suggested_suppliers (from config/supplier-lead-times.yaml), earliest_available,
+         impact_on_orders (which customer orders are affected)
+      2. `output/procurement-alert.md` — human-readable urgent alert with:
+         - Executive summary of shortage impact
+         - Materials table sorted by criticality
+         - Suggested expedite actions per supplier
+         - Impacted customer orders and estimated delay
+         - Escalation contacts and decision required by date
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  optimize-sequence:
+    mode: agent
+    agent: sequence-optimizer
+    directive: |
+      Using sequential-thinking MCP, determine the optimal production sequence.
+      Inputs to read:
+        - data/demand-signal.json (what to produce and when)
+        - data/material-status.json (availability constraints)
+        - config/production-lines.yaml (line capabilities, changeover matrix)
+        - config/sequence-rules.yaml (dependency constraints, batch minimums, clean rules)
+      Optimization priorities (in order):
+        1. Emergency orders start within their lead_time_hours
+        2. Rush orders meet due dates with 2-hour buffer
+        3. Standard orders: minimize lateness penalty
+        4. Minimize total changeover time (use changeover matrix)
+        5. Group same product family to reduce clean-between time
+        6. Never split below minimum batch size
+      Output `data/production-sequence.json` — ordered list of jobs:
+        job_id, product_id, line_id, quantity, start_slot (index, not time),
+        duration_hours, changeover_from (prior product on same line),
+        priority_score, reasoning
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  balance-capacity:
+    mode: agent
+    agent: capacity-balancer
+    directive: |
+      Assign the production sequence to specific shifts and physical lines.
+      Read:
+        - data/production-sequence.json (ordered jobs with line assignments)
+        - config/production-lines.yaml (capacities, OEE factors, maintenance windows)
+        - config/calendar.yaml (shift schedule, holidays, planned downtime)
+        - config/overtime-rules.yaml (overtime caps and costs)
+      Algorithm:
+        1. For each job, place it in the earliest available slot on its assigned line
+        2. Apply OEE: effective_hours = shift_hours * oee_factor
+        3. Maintenance windows create hard gaps — jobs cannot span them
+        4. Track utilization per line per shift
+        5. Flag shifts where utilization > 85% as "tight", > 95% as "overloaded"
+      Output:
+        - data/capacity-plan.json — shift-level job assignments with start/end times
+        - data/capacity-utilization.json — utilization % per line per shift
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  evaluate-feasibility:
+    mode: agent
+    agent: capacity-balancer
+    directive: |
+      Review `data/capacity-utilization.json` and `data/capacity-plan.json`.
+      Determine schedule feasibility:
+        - on-track: no shifts above 85% utilization, all jobs assigned within due dates
+        - tight: some shifts at 85-95%, rush orders still make due dates with buffer
+        - infeasible: one or more shifts above 95% with no overtime headroom, or a rush/emergency
+          order cannot make its due date even with overtime
+      List all overloaded_shifts with their utilization percentages.
+      Provide utilization_summary as a brief table of max utilization per line.
+    capabilities:
+      mutates_state: false
+    decision_contract:
+      required_fields: [verdict, reasoning, overloaded_shifts, utilization_summary]
+
+  request-overtime:
+    mode: agent
+    agent: capacity-balancer
+    directive: |
+      The schedule is infeasible within normal capacity. Authorize overtime to absorb overload.
+      Read `config/overtime-rules.yaml` for: max_overtime_hours_per_shift, approval_threshold,
+      cost_multiplier, and blackout_periods (no overtime on certain days).
+      For each overloaded shift:
+        1. Check if overtime is allowed (not in blackout period)
+        2. Determine overtime hours needed (overloaded_hours - normal_capacity)
+        3. Cap at max_overtime_hours_per_shift
+        4. If gap remains after max overtime, mark shift as still_infeasible
+      Write `data/overtime-requests.json` with approved overtime per shift.
+      Update `data/capacity-utilization.json` to reflect expanded capacity.
+      If any shifts remain infeasible after overtime, note them clearly for the feasibility
+      re-evaluation phase.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  escalate-infeasible:
+    mode: agent
+    agent: reporter
+    directive: |
+      The schedule cannot be made feasible with overtime. Generate an escalation report at
+      `output/infeasible-escalation.md` with:
+      - Root cause analysis: which constraints are causing infeasibility
+      - Impacted orders: list of jobs that cannot be scheduled, with customer impact
+      - Recommended resolutions:
+        * Outsource: which jobs could be subcontracted (flag products marked outsource_eligible in config)
+        * Delay: which standard orders could slip by 1-2 days with customer impact assessment
+        * Split batch: which large jobs could be partially shipped early
+        * Add temporary line: estimated cost and lead time to bring up backup capacity
+      - Decision required: what needs to be approved by production director and by when
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  generate-work-orders:
+    mode: command
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    command:
+      program: python3
+      args: ["scripts/format-work-orders.py"]
+      cwd_mode: project_root
+      timeout_secs: 120
+    retry_policy:
+      max_attempts: 3
+      backoff_secs: 5
+
+  review-schedule:
+    mode: agent
+    agent: schedule-reviewer
+    directive: |
+      Perform final quality review of the complete schedule before it is committed.
+      Use sequential-thinking MCP to work through the checklist systematically:
+
+      1. DEMAND COVERAGE: Read data/work-order-manifest.json and verify every line in
+         data/demand-signal.json is covered with correct quantities.
+      2. CAPACITY INTEGRITY: Read data/capacity-utilization.json — confirm no shift > 100%
+         (or > overtime_cap). Verify maintenance windows in config/calendar.yaml are respected.
+      3. MATERIAL CONFIRMATION: Read data/material-status.json — all materials for jobs
+         starting in the first 24 hours must be "available" (not "partial").
+      4. SEQUENCE VALIDITY: Read data/production-sequence.json — check dependencies in
+         config/sequence-rules.yaml are respected. Check changeovers are valid transitions.
+      5. RUSH ORDER HANDLING: All emergency/rush orders in data/demand-signal.json must
+         appear in work orders scheduled before their due_date minus 1 hour buffer.
+      6. RISK FLAGS: Note first-time product-line combinations, products with quality_hold
+         flag in config/products.yaml, materials arriving same day as job start.
+
+      Return verdict, issues list (even minor ones), and risk_level overall assessment.
+    capabilities:
+      mutates_state: false
+    decision_contract:
+      required_fields: [verdict, reasoning, issues, risk_level]
+
+  generate-reports:
+    mode: agent
+    agent: reporter
+    directive: |
+      Generate all final schedule outputs:
+      1. `output/production-schedule.md` — Master schedule table:
+         Columns: Job ID, Product, Line, Shift (Day/Swing/Night), Date, Start, End,
+         Qty, Priority, Status (scheduled/confirmed). Group by date, then line.
+      2. `output/shift-handoff.md` — Operator-facing shift guide:
+         For each shift: jobs in order, materials to stage, setup sequence,
+         changeover instructions, quality checkpoints, supervisor contacts,
+         escalation procedure if a job runs long or material is missing.
+      3. `output/capacity-dashboard.md` — Management view:
+         Utilization table (lines × days), OEE breakdown by line,
+         bottleneck identification, next-7-day capacity outlook.
+      4. `output/schedule-summary.json` — Machine-readable KPIs:
+         total_jobs, on_time_pct (estimated), avg_utilization_pct,
+         total_changeover_hours, rush_orders_count, emergency_orders_count,
+         schedule_date, valid_through_date.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  # ─── TRACK-VARIANCE WORKFLOW ──────────────────────────────────────────────
+
+  collect-actuals:
+    mode: agent
+    agent: variance-tracker
+    directive: |
+      Read `data/input/production-actuals.csv` (columns: shift_id, line_id, product_id,
+      planned_qty, actual_qty, start_planned, start_actual, end_planned, end_actual,
+      downtime_minutes, defect_qty, reason_code). Validate and normalize to
+      `data/actuals.json`. Check for missing shifts (compare against capacity-plan.json),
+      outlier values (actual > 2x planned — likely data entry error), and unknown line/product IDs.
+      Log data quality issues to `data/actuals-quality.json`.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  compute-variance:
+    mode: command
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    command:
+      program: python3
+      args: ["scripts/variance-calc.py"]
+      cwd_mode: project_root
+      timeout_secs: 60
+    retry_policy:
+      max_attempts: 3
+      backoff_secs: 5
+
+  analyze-variance:
+    mode: agent
+    agent: variance-tracker
+    directive: |
+      Analyze `data/variance-data.json` to identify patterns and root causes.
+      Apply the root cause framework:
+        - Availability losses: downtime_minutes > 0 → check reason_code for machine faults vs changeover overruns
+        - Performance losses: actual_qty < planned_qty with no downtime → speed losses or minor stoppages
+        - Quality losses: defect_qty / actual_qty > threshold → quality hold risk
+
+      Use sequential-thinking to trace: does today's variance cascade into tomorrow's schedule?
+      E.g., if Line A ran 15% short today, are there rush orders on Line A tomorrow that need
+      the carry-over volume? Identify specific work orders at risk.
+
+      Write `data/variance-analysis.json` with: per-shift variances, root cause classifications,
+      cumulative schedule impact, and orders_at_risk list.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  evaluate-variance:
+    mode: agent
+    agent: variance-tracker
+    directive: |
+      Based on `data/variance-analysis.json`, determine the variance severity verdict:
+        - within-tolerance: all volume variances < 5%, no due dates at risk
+        - drifting: any variance 5-15%, or orders_at_risk is non-empty for standard orders
+        - critical: any variance > 15%, or any rush/emergency order in orders_at_risk
+
+      Provide specific reasoning citing the key variances driving the decision.
+    capabilities:
+      mutates_state: false
+    decision_contract:
+      required_fields: [verdict, reasoning, orders_at_risk]
+
+  generate-variance-report:
+    mode: agent
+    agent: reporter
+    directive: |
+      Generate `output/variance-report.md` with:
+      - Shift performance summary: planned vs actual by line (ASCII table)
+      - OEE breakdown: availability %, performance %, quality % per line
+      - Trend indicator: improving / stable / degrading vs last 3 shifts
+      - Root cause summary: top 3 issues causing variance this shift
+      - Orders at risk: list with estimated delay and corrective action
+      - Recommended actions: specific steps to recover schedule (e.g., "increase Line 2
+        speed on Widget-B in next shift", "stage materials for WO-024 early")
+      - Next shift preview: jobs scheduled, materials confirmed, known risks
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  escalate-variance:
+    mode: agent
+    agent: reporter
+    directive: |
+      Critical variance detected. Generate `output/variance-alert.md` for immediate
+      management escalation with:
+      - ALERT header with severity level and timestamp
+      - Specific orders at risk: customer, product, quantity short, original due date,
+        projected completion, delay in hours/days
+      - Root cause summary (what went wrong this shift)
+      - Immediate corrective actions available: overtime authorization needed?
+        Expedite upstream jobs? Customer notification required?
+      - Decision required: what production director must decide in next 2 hours
+      - Downstream schedule changes needed if no corrective action taken
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  # ─── WEEKLY-CAPACITY-REVIEW WORKFLOW ──────────────────────────────────────
+
+  aggregate-weekly-data:
+    mode: agent
+    agent: demand-reader
+    directive: |
+      Consolidate the week's production data into `data/weekly-summary.json`:
+      - Read all daily capacity-plan.json files from the past 7 days (data/history/)
+      - Read all daily actuals.json files from the past 7 days
+      - Compute per-line totals: planned_hours, actual_hours, planned_units, actual_units
+      - Compute week-over-week change vs previous 4 weeks (from data/history/)
+      - Identify which products/customers drove the most volume
+      - Flag any lines that were in maintenance or offline this week
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  analyze-capacity-trends:
+    mode: agent
+    agent: capacity-balancer
+    directive: |
+      Analyze `data/weekly-summary.json` for capacity trends and bottlenecks.
+      Key analyses:
+      1. Bottleneck identification: which line consistently runs > 80% utilization?
+      2. Underutilization: which line ran < 50% — candidate for consolidation or redeployment?
+      3. Seasonal pattern detection: compare this week to same week last month/quarter
+      4. Changeover efficiency: total changeover hours as % of total scheduled hours — trending?
+      5. OEE trend: availability/performance/quality trends per line over the past 4 weeks
+      6. Demand forecast accuracy: how well did the demand signal match actual orders?
+      7. Capacity headroom: for next 4 weeks, how much buffer remains vs forecast demand?
+      Write `data/capacity-trends.json` with findings and recommendations.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  generate-capacity-dashboard:
+    mode: agent
+    agent: reporter
+    directive: |
+      Generate `output/weekly-capacity-review.md` — management capacity review document:
+      1. Week Summary: KPIs (avg utilization, OEE, on-time delivery %, changeover %)
+      2. Line Performance Table: utilization, OEE, volume, and trend arrows for each line
+      3. Bottleneck Analysis: top constraint this week with root cause and mitigation options
+      4. 4-Week Forecast: expected demand vs available capacity per line, flag risk weeks
+      5. Recommendations: 3-5 specific actions ranked by impact
+         (e.g., reduce Product X batch size to improve line flexibility,
+          schedule deep clean on Line 3 before next product family change)
+      6. Open Issues: unresolved variances from the week, pending overtime approvals,
+         materials on expedite
+    capabilities:
+      mutates_state: true
+      writes_files: true

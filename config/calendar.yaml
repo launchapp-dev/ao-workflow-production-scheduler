@@ -1,0 +1,41 @@
+# Shift calendar and planned downtime
+# Shifts: day (06:00-14:00), swing (14:00-22:00), night (22:00-06:00)
+
+shifts:
+  day:
+    start: "06:00"
+    end: "14:00"
+    hours: 8
+  swing:
+    start: "14:00"
+    end: "22:00"
+    hours: 8
+  night:
+    start: "22:00"
+    end: "06:00"    # next day
+    hours: 8
+
+# Days when no production runs (0=Monday, 6=Sunday)
+weekend_shutdown:
+  - 5   # Saturday
+  - 6   # Sunday
+
+holidays:
+  # Add upcoming holidays here
+  - date: "2026-05-25"
+    name: "Memorial Day"
+  - date: "2026-07-04"
+    name: "Independence Day"
+
+planned_downtime:
+  # Scheduled maintenance beyond the per-line windows in production-lines.yaml
+  - id: QUARTERLY-MAINT-Q2
+    start_date: "2026-04-12"
+    end_date: "2026-04-13"
+    lines: [LINE-1, LINE-2, LINE-3]
+    description: "Quarterly facility deep clean and equipment calibration"
+  - id: LINE1-UPGRADE
+    start_date: "2026-05-01"
+    end_date: "2026-05-01"
+    lines: [LINE-1]
+    description: "Conveyor speed controller upgrade"

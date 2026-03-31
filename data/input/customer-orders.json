@@ -1,0 +1,62 @@
+[
+  {
+    "order_id": "ORD-2026-0412",
+    "customer_id": "CUST-001",
+    "customer_name": "Acme Distribution",
+    "product_id": "WIDGET-A",
+    "quantity": 150,
+    "due_date": "2026-04-03",
+    "priority": "standard",
+    "notes": ""
+  },
+  {
+    "order_id": "ORD-2026-0413",
+    "customer_id": "CUST-002",
+    "customer_name": "Global Parts Inc.",
+    "product_id": "WIDGET-B",
+    "quantity": 300,
+    "due_date": "2026-04-04",
+    "priority": "standard",
+    "notes": ""
+  },
+  {
+    "order_id": "ORD-2026-0414",
+    "customer_id": "CUST-003",
+    "customer_name": "FastTrack Electronics",
+    "product_id": "GADGET-X",
+    "quantity": 75,
+    "due_date": "2026-04-02",
+    "priority": "rush",
+    "notes": "Customer has production line shut down awaiting these units. Must ship 04-02."
+  },
+  {
+    "order_id": "ORD-2026-0415",
+    "customer_id": "CUST-004",
+    "customer_name": "Premier Assembly Co.",
+    "product_id": "GADGET-Y",
+    "quantity": 50,
+    "due_date": "2026-04-05",
+    "priority": "standard",
+    "notes": "Note: GADGET-Y is under quality hold — extra inspection required"
+  },
+  {
+    "order_id": "ORD-2026-0416",
+    "customer_id": "CUST-001",
+    "customer_name": "Acme Distribution",
+    "product_id": "WIDGET-B",
+    "quantity": 200,
+    "due_date": "2026-04-01",
+    "priority": "emergency",
+    "notes": "Emergency replenishment — customer stockout. Ship 04-01 or we lose the account."
+  },
+  {
+    "order_id": "ORD-2026-0417",
+    "customer_id": "CUST-005",
+    "customer_name": "Industrial Parts Ltd.",
+    "product_id": "COMP-001",
+    "quantity": 800,
+    "due_date": "2026-04-03",
+    "priority": "standard",
+    "notes": ""
+  }
+]

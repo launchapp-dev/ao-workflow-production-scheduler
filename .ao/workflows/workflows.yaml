@@ -1,0 +1,95 @@
+default_workflow_ref: generate-schedule
+
+workflows:
+
+  - id: generate-schedule
+    name: "Production Schedule Generation"
+    description: >
+      End-to-end manufacturing production scheduling pipeline: ingests demand forecasts,
+      explodes BOMs, checks material availability, optimizes production sequence, balances
+      capacity across lines and shifts, generates work orders, and produces shift reports.
+      Routes to procurement escalation on material shortage, overtime authorization on
+      infeasibility, and rework loops on reviewer rejection.
+    phases:
+      - ingest-demand
+      - explode-bom
+      - check-materials
+      - evaluate-material-status:
+          on_verdict:
+            available:
+              target: optimize-sequence
+            partial:
+              target: optimize-sequence
+            shortage:
+              target: escalate-procurement
+      - optimize-sequence
+      - balance-capacity
+      - evaluate-feasibility:
+          on_verdict:
+            on-track:
+              target: generate-work-orders
+            tight:
+              target: generate-work-orders
+            infeasible:
+              target: request-overtime
+          max_rework_attempts: 2
+      - request-overtime
+      - balance-capacity
+      - evaluate-feasibility:
+          on_verdict:
+            on-track:
+              target: generate-work-orders
+            tight:
+              target: generate-work-orders
+            infeasible:
+              target: escalate-infeasible
+      - generate-work-orders
+      - review-schedule:
+          on_verdict:
+            approve:
+              target: generate-reports
+            revise:
+              target: optimize-sequence
+            reject:
+              target: escalate-infeasible
+          max_rework_attempts: 2
+      - generate-reports
+    post_success:
+      merge:
+        strategy: squash
+        target_branch: main
+        create_pr: true
+        auto_merge: true
+        cleanup_worktree: true
+
+  - id: track-variance
+    name: "Production Variance Tracking"
+    description: >
+      Collects shift-level production actuals, computes plan-vs-actual variance,
+      identifies root causes (availability/performance/quality losses), and routes
+      to escalation on critical deviations. Runs at each shift change to catch
+      drift before it threatens customer orders.
+    phases:
+      - collect-actuals
+      - compute-variance
+      - analyze-variance
+      - evaluate-variance:
+          on_verdict:
+            within-tolerance:
+              target: generate-variance-report
+            drifting:
+              target: generate-variance-report
+            critical:
+              target: escalate-variance
+      - generate-variance-report
+
+  - id: weekly-capacity-review
+    name: "Weekly Capacity Review"
+    description: >
+      Weekly management review workflow that aggregates the week's production data,
+      analyzes capacity trends and bottlenecks across all production lines, and
+      generates a dashboard with 4-week forward capacity outlook and recommendations.
+    phases:
+      - aggregate-weekly-data
+      - analyze-capacity-trends
+      - generate-capacity-dashboard

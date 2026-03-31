@@ -1,0 +1,77 @@
+production_lines:
+  LINE-1:
+    name: "Line 1 — Heavy Assembly"
+    shifts_per_day: 3
+    hours_per_shift: 8
+    oee_factor: 0.82       # effective hours = 8 * 0.82 = 6.56 hrs per shift
+    capable_products: [WIDGET-A, WIDGET-B, COMP-001]
+    maintenance_windows:
+      - day_of_week: 0     # Monday
+        shift: night
+        duration_hours: 2
+        description: "Weekly PM — conveyor lubrication"
+    changeover_matrix:
+      # From product → to product → changeover minutes
+      WIDGET-A:
+        WIDGET-B: 30
+        COMP-001: 45
+      WIDGET-B:
+        WIDGET-A: 30
+        COMP-001: 45
+      COMP-001:
+        WIDGET-A: 45
+        WIDGET-B: 45
+
+  LINE-2:
+    name: "Line 2 — Mixed Capability"
+    shifts_per_day: 3
+    hours_per_shift: 8
+    oee_factor: 0.78
+    capable_products: [WIDGET-A, WIDGET-B, GADGET-X, GADGET-Y]
+    maintenance_windows:
+      - day_of_week: 3     # Thursday
+        shift: day
+        duration_hours: 1
+        description: "Filter replacement"
+    changeover_matrix:
+      WIDGET-A:
+        WIDGET-B: 30
+        GADGET-X: 90       # family change — longer clean
+        GADGET-Y: 90
+      WIDGET-B:
+        WIDGET-A: 30
+        GADGET-X: 90
+        GADGET-Y: 90
+      GADGET-X:
+        GADGET-Y: 45
+        WIDGET-A: 90
+        WIDGET-B: 90
+      GADGET-Y:
+        GADGET-X: 45
+        WIDGET-A: 90
+        WIDGET-B: 90
+
+  LINE-3:
+    name: "Line 3 — Light Assembly / Flexible"
+    shifts_per_day: 2
+    hours_per_shift: 8
+    oee_factor: 0.85
+    capable_products: [WIDGET-B, GADGET-X, GADGET-Y, COMP-001]
+    maintenance_windows: []
+    changeover_matrix:
+      WIDGET-B:
+        GADGET-X: 60
+        GADGET-Y: 60
+        COMP-001: 30
+      GADGET-X:
+        GADGET-Y: 30
+        WIDGET-B: 60
+        COMP-001: 60
+      GADGET-Y:
+        GADGET-X: 30
+        WIDGET-B: 60
+        COMP-001: 60
+      COMP-001:
+        WIDGET-B: 30
+        GADGET-X: 60
+        GADGET-Y: 60

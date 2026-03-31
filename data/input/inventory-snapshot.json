@@ -1,0 +1,70 @@
+{
+  "snapshot_date": "2026-03-31",
+  "snapshot_time": "06:00",
+  "inventory": [
+    {
+      "material_id": "RAW-STEEL-01",
+      "description": "Raw Steel Stock (coil)",
+      "on_hand_qty": 1200,
+      "unit": "kg",
+      "safety_stock": 200,
+      "location": "WAREHOUSE-A-01"
+    },
+    {
+      "material_id": "RAW-ALUM-01",
+      "description": "Aluminum Billet 6061",
+      "on_hand_qty": 350,
+      "unit": "kg",
+      "safety_stock": 100,
+      "location": "WAREHOUSE-A-02"
+    },
+    {
+      "material_id": "FASTENER-M6",
+      "description": "M6 Hex Bolt (box/1000)",
+      "on_hand_qty": 8000,
+      "unit": "ea",
+      "safety_stock": 1000,
+      "location": "PARTS-BIN-M6"
+    },
+    {
+      "material_id": "FASTENER-M4",
+      "description": "M4 Socket Head Cap Screw",
+      "on_hand_qty": 3500,
+      "unit": "ea",
+      "safety_stock": 500,
+      "location": "PARTS-BIN-M4"
+    },
+    {
+      "material_id": "CIRCUIT-PCB-01",
+      "description": "PCB Assembly v2.3 (Gadget-X)",
+      "on_hand_qty": 40,
+      "unit": "ea",
+      "safety_stock": 10,
+      "location": "ELECTRONICS-CAGE"
+    },
+    {
+      "material_id": "CIRCUIT-PCB-02",
+      "description": "PCB Assembly v1.8 (Gadget-Y)",
+      "on_hand_qty": 15,
+      "unit": "ea",
+      "safety_stock": 10,
+      "location": "ELECTRONICS-CAGE"
+    },
+    {
+      "material_id": "SEAL-KIT-01",
+      "description": "IP65 Seal Kit for Gadget-X",
+      "on_hand_qty": 60,
+      "unit": "ea",
+      "safety_stock": 15,
+      "location": "WAREHOUSE-B-01"
+    },
+    {
+      "material_id": "SEAL-KIT-02",
+      "description": "IP67 Seal Kit for Gadget-Y",
+      "on_hand_qty": 20,
+      "unit": "ea",
+      "safety_stock": 10,
+      "location": "WAREHOUSE-B-01"
+    }
+  ]
+}

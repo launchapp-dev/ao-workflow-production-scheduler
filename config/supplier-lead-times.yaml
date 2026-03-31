@@ -1,0 +1,60 @@
+suppliers:
+  - supplier_id: SUP-001
+    name: "Steel Works Co."
+    materials:
+      - material_id: RAW-STEEL-01
+        lead_time_days: 3
+        moq: 500          # minimum order quantity (kg)
+        unit: kg
+        contact: "orders@steelworksco.example"
+
+  - supplier_id: SUP-002
+    name: "FastenerPlus Inc."
+    materials:
+      - material_id: FASTENER-M6
+        lead_time_days: 2
+        moq: 1000
+        unit: ea
+        contact: "supply@fastenerplus.example"
+      - material_id: FASTENER-M4
+        lead_time_days: 2
+        moq: 1000
+        unit: ea
+        contact: "supply@fastenerplus.example"
+
+  - supplier_id: SUP-003
+    name: "Aluminum Supply Group"
+    materials:
+      - material_id: RAW-ALUM-01
+        lead_time_days: 4
+        moq: 200
+        unit: kg
+        contact: "orders@aluminumsupply.example"
+
+  - supplier_id: SUP-004
+    name: "Circuit Solutions Ltd."
+    materials:
+      - material_id: CIRCUIT-PCB-01
+        lead_time_days: 7
+        moq: 50
+        unit: ea
+        contact: "procurement@circuitsolutions.example"
+      - material_id: CIRCUIT-PCB-02
+        lead_time_days: 7
+        moq: 50
+        unit: ea
+        contact: "procurement@circuitsolutions.example"
+
+  - supplier_id: SUP-005
+    name: "Sealing Systems Inc."
+    materials:
+      - material_id: SEAL-KIT-01
+        lead_time_days: 5
+        moq: 25
+        unit: ea
+        contact: "orders@sealingsystems.example"
+      - material_id: SEAL-KIT-02
+        lead_time_days: 5
+        moq: 25
+        unit: ea
+        contact: "orders@sealingsystems.example"

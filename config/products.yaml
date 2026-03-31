@@ -1,0 +1,45 @@
+products:
+  - id: WIDGET-A
+    name: "Widget Alpha"
+    family: widgets
+    cycle_time_hours: 2.0
+    min_batch_qty: 50
+    line_compatibility: [LINE-1, LINE-2]
+    outsource_eligible: false
+    quality_hold: false
+
+  - id: WIDGET-B
+    name: "Widget Beta"
+    family: widgets
+    cycle_time_hours: 1.5
+    min_batch_qty: 100
+    line_compatibility: [LINE-1, LINE-2, LINE-3]
+    outsource_eligible: true
+    quality_hold: false
+
+  - id: GADGET-X
+    name: "Gadget X"
+    family: gadgets
+    cycle_time_hours: 3.0
+    min_batch_qty: 25
+    line_compatibility: [LINE-2, LINE-3]
+    outsource_eligible: false
+    quality_hold: false
+
+  - id: GADGET-Y
+    name: "Gadget Y"
+    family: gadgets
+    cycle_time_hours: 2.5
+    min_batch_qty: 25
+    line_compatibility: [LINE-2, LINE-3]
+    outsource_eligible: true
+    quality_hold: true    # recent quality hold — extra QC steps required
+
+  - id: COMP-001
+    name: "Component 001 (Sub-Assembly)"
+    family: components
+    cycle_time_hours: 0.5
+    min_batch_qty: 200
+    line_compatibility: [LINE-1, LINE-2, LINE-3]
+    outsource_eligible: false
+    quality_hold: false

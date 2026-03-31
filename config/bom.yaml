@@ -1,0 +1,84 @@
+# Bill of Materials
+# Each finished good lists its components with quantity_per_unit and yield_factor
+# yield_factor > 1.0 accounts for scrap/waste (e.g., 1.05 = 5% expected scrap)
+
+bom:
+  WIDGET-A:
+    - material_id: RAW-STEEL-01
+      quantity_per_unit: 2.5    # kg
+      unit: kg
+      yield_factor: 1.03
+    - material_id: FASTENER-M6
+      quantity_per_unit: 8
+      unit: ea
+      yield_factor: 1.05
+    - material_id: COMP-001
+      quantity_per_unit: 2
+      unit: ea
+      yield_factor: 1.0
+      is_sub_assembly: true
+
+  WIDGET-B:
+    - material_id: RAW-STEEL-01
+      quantity_per_unit: 1.8
+      unit: kg
+      yield_factor: 1.03
+    - material_id: RAW-ALUM-01
+      quantity_per_unit: 0.5
+      unit: kg
+      yield_factor: 1.02
+    - material_id: FASTENER-M6
+      quantity_per_unit: 6
+      unit: ea
+      yield_factor: 1.05
+    - material_id: COMP-001
+      quantity_per_unit: 1
+      unit: ea
+      yield_factor: 1.0
+      is_sub_assembly: true
+
+  GADGET-X:
+    - material_id: RAW-ALUM-01
+      quantity_per_unit: 3.2
+      unit: kg
+      yield_factor: 1.02
+    - material_id: CIRCUIT-PCB-01
+      quantity_per_unit: 1
+      unit: ea
+      yield_factor: 1.08
+    - material_id: FASTENER-M4
+      quantity_per_unit: 12
+      unit: ea
+      yield_factor: 1.05
+    - material_id: SEAL-KIT-01
+      quantity_per_unit: 1
+      unit: ea
+      yield_factor: 1.0
+
+  GADGET-Y:
+    - material_id: RAW-ALUM-01
+      quantity_per_unit: 2.8
+      unit: kg
+      yield_factor: 1.02
+    - material_id: CIRCUIT-PCB-02
+      quantity_per_unit: 1
+      unit: ea
+      yield_factor: 1.08
+    - material_id: FASTENER-M4
+      quantity_per_unit: 10
+      unit: ea
+      yield_factor: 1.05
+    - material_id: SEAL-KIT-02
+      quantity_per_unit: 1
+      unit: ea
+      yield_factor: 1.0
+
+  COMP-001:
+    - material_id: RAW-STEEL-01
+      quantity_per_unit: 0.8
+      unit: kg
+      yield_factor: 1.03
+    - material_id: FASTENER-M4
+      quantity_per_unit: 4
+      unit: ea
+      yield_factor: 1.05

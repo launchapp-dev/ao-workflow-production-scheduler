@@ -1,0 +1,44 @@
+# Production sequencing constraints and rules
+
+dependencies:
+  # Sub-assemblies must be produced before their parent products
+  # Format: product_id that must finish before target can start
+  - prerequisite: COMP-001
+    required_by: [WIDGET-A, WIDGET-B]
+    minimum_buffer_hours: 1   # COMP-001 must be done >= 1 hour before WIDGET-A/B starts
+
+batch_rules:
+  # Never schedule a run below minimum batch quantity
+  - product_id: WIDGET-A
+    min_batch_qty: 50
+    split_allowed: false    # cannot split across shifts
+  - product_id: WIDGET-B
+    min_batch_qty: 100
+    split_allowed: true     # can split across shifts if needed
+  - product_id: GADGET-X
+    min_batch_qty: 25
+    split_allowed: false
+  - product_id: GADGET-Y
+    min_batch_qty: 25
+    split_allowed: false
+  - product_id: COMP-001
+    min_batch_qty: 200
+    split_allowed: true
+
+clean_between:
+  # Allergen/contamination rules requiring full sanitation between these product families
+  - from_family: gadgets
+    to_family: widgets
+    clean_time_minutes: 60
+    clean_type: full_sanitation
+  - from_family: widgets
+    to_family: gadgets
+    clean_time_minutes: 60
+    clean_type: full_sanitation
+
+priority_weights:
+  # Scoring weights for sequence optimization
+  due_date_urgency: 0.50
+  changeover_cost: 0.25
+  family_grouping_bonus: 0.15
+  batch_efficiency: 0.10
